@@ -20,7 +20,7 @@ import { Card, CardContent, CardDescription, CardHeader } from '../../components
 import { Field, Input, NativeSelect, Textarea } from '../../components/ui/fields.tsx';
 import { acceptedDocumentDescription, acceptedDocumentExtensions, checkDocument, draftUploadRule, tenderDocumentPath, uploadProblem } from '../../lib/documents.ts';
 import { formProblems, type FormData } from '../../lib/forms.ts';
-import { useCategories } from '../../lib/queries.ts';
+import { businessRequirementsFormKey, useCategories } from '../../lib/queries.ts';
 import { errorMessage, supabase } from '../../lib/supabase.ts';
 import { jamaicaLocalToUtc, utcToJamaicaLocal } from '../../lib/time.ts';
 
@@ -29,7 +29,6 @@ const minimumTitleLength = 3;
 const maximumTitleLength = 200;
 const maximumDescriptionLength = 20_000;
 const requirementsFolder = 'requirements-form';
-const businessRequirementsFormKey = 'business-requirements';
 
 const tenderSchema = z.object({
   title: z.string().trim().min(minimumTitleLength, `Use at least ${minimumTitleLength} characters.`).max(maximumTitleLength, `Use at most ${maximumTitleLength} characters.`),
@@ -64,8 +63,8 @@ function useDraftFiles(tenderId: string) {
   return useQuery({ queryKey: ['draft-files', tenderId], enabled: tenderId !== '', queryFn: () => listDraftFiles(tenderId) });
 }
 
-/** The publish confirmation, shared by the draft page and the tender page. */
-export const publishConfirmation = {
+/** The publish confirmation on the draft's checklist, the only place a tender is published from. */
+const publishConfirmation = {
   title: 'Publish this tender?',
   message: 'Suppliers can see it and bid, and those in its category get an email. After publishing you can only extend the closing time or cancel it.',
   confirmLabel: 'Publish',

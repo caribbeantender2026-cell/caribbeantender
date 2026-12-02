@@ -24,7 +24,6 @@ import { tenderPhase, tenderPhaseDisplay, type TenderPhase } from '../../lib/rul
 import { errorMessage, supabase } from '../../lib/supabase.ts';
 import { formatJamaicaDateTime, jamaicaLocalToUtc, utcToJamaicaLocal } from '../../lib/time.ts';
 import { tenderServerTime, useTender } from '../TenderDetailsPage.tsx';
-import { publishConfirmation } from './TenderFormPage.tsx';
 
 const maximumReasonLength = 1000;
 const sectionHeadingClasses = 'mt-6 mb-3 text-base font-semibold text-navy-dark';
@@ -235,19 +234,10 @@ export function TenderManagePage() {
 
           {phase === 'draft' && (
             <div className="mt-5 flex flex-wrap items-center gap-2">
-              <Button asChild>
-                <Link to={`/business/tenders/${tender.id}/edit`}>Edit draft and documents</Link>
-              </Button>
-              <Button
-                type="button"
-                variant="gold"
-                disabled={isBusy}
-                onClick={async () => {
-                  const { isConfirmed } = await askToConfirm(publishConfirmation);
-                  if (isConfirmed) void act(() => supabase.rpc('publish_tender', { tender_id: tender.id }));
-                }}
-              >
-                Publish
+              {/* Publish lives on the draft's checklist, which waits for the Tender Creation Form; a Publish here
+                  let a business press it with no form attached and get only the database's refusal (2 Dec 2026). */}
+              <Button asChild variant="gold">
+                <Link to={`/business/tenders/${tender.id}/edit`}>Finish and publish</Link>
               </Button>
               <Button type="button" variant="outline" disabled={isBusy} onClick={() => void deleteDraft()}>Delete draft</Button>
             </div>

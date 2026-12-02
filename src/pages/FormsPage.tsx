@@ -14,7 +14,7 @@ import { Button } from '../components/ui/button.tsx';
 import { Card, CardContent } from '../components/ui/card.tsx';
 import type { Json } from '../lib/database.types.ts';
 import { formProblems, type FormData } from '../lib/forms.ts';
-import { businessRegistrationFormKey } from '../lib/queries.ts';
+import { businessRegistrationFormKey, businessRequirementsFormKey } from '../lib/queries.ts';
 import { errorMessage, supabase } from '../lib/supabase.ts';
 import { formatJamaicaDateTime } from '../lib/time.ts';
 
@@ -153,8 +153,28 @@ export function FormFillPage() {
   });
   // A saved form opens with the version it was saved under, so none of its answers are hidden.
   const definitionQuery = useFormDefinition(formKey, existingQuery.data?.form_version);
+  // A form saved on the Forms page isn't attached to any tender. A draft's new form starts from the newest
+  // one, so a business that filled it in there doesn't type it all again (Allied Block, 2 Dec 2026).
+  const looseFormQuery = useQuery({
+    queryKey: ['form-submission', 'unattached', formKey, definitionQuery.data?.version],
+    enabled: tenderId !== null && existingQuery.data === null && definitionQuery.data != null,
+    queryFn: async () => {
+      const { data: found, error } = await supabase
+        .from('form_submissions')
+        .select('data, updated_at')
+        .eq('form_key', formKey)
+        .eq('owner_id', session?.user.id ?? '')
+        .eq('form_version', definitionQuery.data?.version ?? 0)
+        .is('attached_to_type', null)
+        .order('updated_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return found;
+    },
+  });
 
-  if (definitionQuery.isPending || existingQuery.isPending) return <Loading />;
+  if (definitionQuery.isPending || existingQuery.isPending || looseFormQuery.isLoading) return <Loading />;
   if (definitionQuery.isError) return <ErrorNotice error={definitionQuery.error} />;
   if (existingQuery.isError) return <ErrorNotice error={existingQuery.error} />;
   const definition = definitionQuery.data;
@@ -170,7 +190,8 @@ export function FormFillPage() {
   }
   const isLocked = existing?.attached_to_type === 'bid' || existing?.isOnPublishedTender === true;
 
-  const current: FormData = data ?? ((existing?.data ?? {}) as FormData);
+  const looseForm = existing ? null : looseFormQuery.data;
+  const current: FormData = data ?? ((existing?.data ?? looseForm?.data ?? {}) as FormData);
 
   async function save() {
     setOutcome(null);
@@ -226,6 +247,12 @@ export function FormFillPage() {
         back={tenderId ? { to: `/business/tenders/${tenderId}/edit`, label: 'Back to your draft' } : { to: '/forms', label: 'All forms' }}
       />
       {tenderId && <Notice>This becomes the Tender Creation Form of your draft tender. It is locked once the tender is published.</Notice>}
+      {looseForm && <Notice>Filled in from the {definition.title} you saved on {formatJamaicaDateTime(looseForm.updated_at)}. Check it, then save it to attach it to this draft.</Notice>}
+      {formKey === businessRequirementsFormKey && !tenderId && existing?.attached_to_type == null && (
+        <Notice>
+          This copy isn't attached to a tender. To publish a tender, open its draft under <Link to="/business">My tenders</Link> and choose Fill in online there; what you save here is filled in for you.
+        </Notice>
+      )}
       {isRequiredRegistration && <Notice>Complete your Business Registration Form to start posting tenders. You only need to do this once.</Notice>}
       {isLocked && <Notice>This form is attached to {existing?.attached_to_type === 'bid' ? 'a submitted bid' : 'a published tender'} and can't be changed.</Notice>}
       <Card className="max-w-3xl">

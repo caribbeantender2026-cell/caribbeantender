@@ -73,6 +73,9 @@ export function useCompanies(userIds: string[], accountType: AccountType) {
 export const businessRegistrationFormKey = 'business-registration';
 export const businessRegistrationPath = `/forms/${businessRegistrationFormKey}?required=1`;
 
+/** The Tender Creation Form, which a draft tender needs attached (or uploaded) before it can be published. */
+export const businessRequirementsFormKey = 'business-requirements';
+
 /**
  * Whether the signed-in business has completed its Business Registration Form, which it must before
  * posting tenders (Rockell, 22 Nov 2026). The database decides, with the same rule it enforces.
