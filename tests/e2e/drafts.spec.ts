@@ -55,10 +55,15 @@ test('A Tender Creation Form saved on the Forms page fills in the draft, which t
   await expect(page.getByText('Open', { exact: true })).toBeVisible();
 });
 
-test('A Tender Creation Form filled in from the Forms page says it is not attached to a tender', async ({ browser }) => {
+test('The Forms page sends the Tender Creation Form to the draft tender instead of filling it in there', async ({ browser }) => {
   const business = await createAccount('e2e-forms-page-business', 'business');
   const page = await signIn(browser, business);
   await skipTour(page);
+  await page.goto('/forms');
+  const tenderCreationForm = page.getByRole('listitem').filter({ hasText: 'Tender Creation Form' });
+  await expect(tenderCreationForm.getByText('Fill it in from your draft tender')).toBeVisible();
+  await expect(tenderCreationForm.getByRole('link', { name: 'Fill in online' })).toHaveCount(0);
+  // A copy saved there before this change still says it isn't attached when opened.
   await page.goto('/forms/business-requirements');
   await expect(page.getByText(/^This copy isn't attached to a tender\./)).toBeVisible();
 });

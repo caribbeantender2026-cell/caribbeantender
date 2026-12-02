@@ -77,9 +77,15 @@ export function FormsPage() {
                     </div>
                   </div>
                   <div className="mt-auto flex flex-wrap gap-2">
-                    <Button asChild size="sm">
-                      <Link to={`/forms/${form.key}`}>Fill in online</Link>
-                    </Button>
+                    {/* A Tender Creation Form filled in here wasn't attached to any tender, so a business couldn't
+                        publish (2 Dec 2026). It is filled in only from inside its draft tender (Tevin). */}
+                    {form.key === businessRequirementsFormKey ? (
+                      <p className="text-sm text-muted-foreground">Fill it in from your draft tender: Post a tender, then Fill in online.</p>
+                    ) : (
+                      <Button asChild size="sm">
+                        <Link to={`/forms/${form.key}`}>Fill in online</Link>
+                      </Button>
+                    )}
                     {form.download_path && (
                       <Button size="sm" variant="outline" type="button" onClick={() => void downloadPrintable(form.download_path ?? '')}>
                         Download (Word)
