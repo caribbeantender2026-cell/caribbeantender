@@ -1,6 +1,8 @@
 /** Fills in, shows and downloads a form defined as data (PRD P1-11); no form needs its own interface code. */
 import { Fragment, useState, type ComponentProps } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import pdfLogoDark from '../assets/brand/pdf-logo-dark.png';
+import pdfLogoLight from '../assets/brand/pdf-logo-light.png';
 import { classNames } from '../lib/classNames.ts';
 import { displayValue, grandTotal, isShown, lineTotal, numberFieldText, readNumber, readSchema, showsLineTotal, tableRows, type FormData, type FormField, type FormRow, type FormSchema } from '../lib/forms.ts';
 import { errorMessage, supabase } from '../lib/supabase.ts';
@@ -207,14 +209,21 @@ export function FormAnswers({ schema, data }: { schema: FormSchema; data: FormDa
   );
 }
 
-/** Generates the PDF from the saved data when clicked; the PDF code loads only then. */
+/** One of the site's own files as bytes, for the PDF's logo. */
+async function siteFileBytes(url: string): Promise<Uint8Array> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`The logo for the PDF couldn't be loaded (HTTP ${response.status}). Check your connection and try again.`);
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+/** Generates the PDF from the saved data when clicked; the PDF code and its logos load only then. */
 export function PdfButton({ title, schema, data, fileName, notes = [] }: { title: string; schema: FormSchema; data: FormData; fileName: string; notes?: string[] }) {
   const [problem, setProblem] = useState<string | null>(null);
   async function download() {
     setProblem(null);
     try {
-      const { formToPdf } = await import('../lib/formPdf.ts');
-      savePdf(await formToPdf(title, schema, data, notes), fileName);
+      const [{ formToPdf }, lightLogoPng, darkLogoPng] = await Promise.all([import('../lib/formPdf.ts'), siteFileBytes(pdfLogoLight), siteFileBytes(pdfLogoDark)]);
+      savePdf(await formToPdf(title, schema, data, { lightLogoPng, darkLogoPng }, notes), fileName);
     } catch (error) {
       setProblem(errorMessage(error));
     }
