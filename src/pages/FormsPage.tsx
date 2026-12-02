@@ -13,13 +13,31 @@ import { PageHeader } from '../components/PageHeader.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Card, CardContent } from '../components/ui/card.tsx';
 import type { Json } from '../lib/database.types.ts';
-import { formProblems, type FormData } from '../lib/forms.ts';
-import { businessRegistrationFormKey, businessRequirementsFormKey } from '../lib/queries.ts';
+import { formProblems, profileCompanyName, type FormData } from '../lib/forms.ts';
+import { businessRegistrationFormKey, businessRequirementsFormKey, supplierProposalFormKey, supplierRegistrationFormKey, useNewestLooseForm } from '../lib/queries.ts';
 import { errorMessage, supabase } from '../lib/supabase.ts';
 import { formatJamaicaDateTime } from '../lib/time.ts';
 
 const printableLinkLifetimeSeconds = 60;
 const audienceLabels = { business: 'For businesses', supplier: 'For suppliers' } as const;
+// Filled in only where they are used: a copy saved on the Forms page belongs to no tender or bid, which
+// left a business unable to publish (2 Dec 2026).
+const fillInElsewhere: Record<string, string> = {
+  [businessRequirementsFormKey]: 'Fill it in from your draft tender: Post a tender, then Fill in online.',
+  [supplierProposalFormKey]: 'Fill it in when you bid: open the tender, then Submit a bid.',
+};
+
+/**
+ * Gives a profile the company name from its registration form, when the profile has none yet, so the
+ * company isn't shown as just "Business" or "Supplier". A name set on the Company profile page is never overwritten.
+ */
+async function copyCompanyNameToProfile(profileTable: 'business_profiles' | 'supplier_profiles', data: FormData, userId: string): Promise<void> {
+  const companyName = profileCompanyName(data);
+  if (!companyName) return;
+  const { error } = await supabase.from(profileTable).update({ company_name: companyName }).eq('user_id', userId).is('company_name', null);
+  // The form itself is saved, and the name can still be set on the Company profile page; not worth failing over.
+  if (error) console.error(`The registration form was saved, but its company name couldn't be copied to ${profileTable}:`, error);
+}
 
 export function FormsPage() {
   const { session, businessProfile, supplierProfile } = useAccount();
@@ -55,7 +73,7 @@ export function FormsPage() {
     <>
       <PageHeader
         title="Forms"
-        description="The standard forms for tenders and bids. Fill one in here and save it, or download it to print. Forms for a tender or a bid are also filled in from that tender or bid."
+        description="The standard forms for tenders and bids, to fill in online or download and print. The Tender Creation Form is filled in from your draft tender, and the Bid Submission Form when you bid on a tender."
       />
       {formsQuery.isPending && <Loading />}
       {formsQuery.isError && <ErrorNotice error={formsQuery.error} />}
@@ -77,10 +95,8 @@ export function FormsPage() {
                     </div>
                   </div>
                   <div className="mt-auto flex flex-wrap gap-2">
-                    {/* A Tender Creation Form filled in here wasn't attached to any tender, so a business couldn't
-                        publish (2 Dec 2026). It is filled in only from inside its draft tender (Tevin). */}
-                    {form.key === businessRequirementsFormKey ? (
-                      <p className="text-sm text-muted-foreground">Fill it in from your draft tender: Post a tender, then Fill in online.</p>
+                    {fillInElsewhere[form.key] ? (
+                      <p className="text-sm text-muted-foreground">{fillInElsewhere[form.key]}</p>
                     ) : (
                       <Button asChild size="sm">
                         <Link to={`/forms/${form.key}`}>Fill in online</Link>
@@ -131,7 +147,7 @@ export function FormFillPage() {
   const submissionId = searchParameters.get('submission');
   // The business pages send an unregistered business here; it must complete the form to go on (Rockell, 22 Nov 2026).
   const isRequiredRegistration = formKey === businessRegistrationFormKey && searchParameters.has('required');
-  const { session } = useAccount();
+  const { session, refreshAccounts } = useAccount();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [data, setData] = useState<FormData | null>(null);
@@ -159,26 +175,8 @@ export function FormFillPage() {
   });
   // A saved form opens with the version it was saved under, so none of its answers are hidden.
   const definitionQuery = useFormDefinition(formKey, existingQuery.data?.form_version);
-  // A form saved on the Forms page isn't attached to any tender. A draft's new form starts from the newest
-  // one, so a business that filled it in there doesn't type it all again (Allied Block, 2 Dec 2026).
-  const looseFormQuery = useQuery({
-    queryKey: ['form-submission', 'unattached', formKey, definitionQuery.data?.version],
-    enabled: tenderId !== null && existingQuery.data === null && definitionQuery.data != null,
-    queryFn: async () => {
-      const { data: found, error } = await supabase
-        .from('form_submissions')
-        .select('data, updated_at')
-        .eq('form_key', formKey)
-        .eq('owner_id', session?.user.id ?? '')
-        .eq('form_version', definitionQuery.data?.version ?? 0)
-        .is('attached_to_type', null)
-        .order('updated_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (error) throw error;
-      return found;
-    },
-  });
+  // Only a draft's new form starts from a saved loose copy.
+  const looseFormQuery = useNewestLooseForm(formKey, definitionQuery.data?.version, session?.user.id ?? '', tenderId !== null && existingQuery.data === null);
 
   if (definitionQuery.isPending || existingQuery.isPending || looseFormQuery.isLoading) return <Loading />;
   if (definitionQuery.isError) return <ErrorNotice error={definitionQuery.error} />;
@@ -224,6 +222,13 @@ export function FormFillPage() {
       if (!saved.data) return setOutcome({ tone: 'error', text: "The form wasn't saved: it may have been locked or removed. Reload the page and try again." });
       await queryClient.invalidateQueries({ queryKey: ['form-submission'] });
       await queryClient.invalidateQueries({ queryKey: ['own-forms'] });
+      const profileTable = formKey === businessRegistrationFormKey ? 'business_profiles' : formKey === supplierRegistrationFormKey ? 'supplier_profiles' : null;
+      if (profileTable) {
+        await copyCompanyNameToProfile(profileTable, current, session?.user.id ?? '');
+        // The menu, Open tenders and bids show the new name straight away.
+        await refreshAccounts();
+        await queryClient.invalidateQueries({ queryKey: ['companies'] });
+      }
       if (formKey === businessRegistrationFormKey) {
         // 'all': no business page is open to refetch it, and its cached "not registered" would send the business back here.
         await queryClient.invalidateQueries({ queryKey: ['business-registration'], refetchType: 'all' });
@@ -257,6 +262,11 @@ export function FormFillPage() {
       {formKey === businessRequirementsFormKey && !tenderId && existing?.attached_to_type == null && (
         <Notice>
           This copy isn't attached to a tender. To publish a tender, open its draft under <Link to="/business">My tenders</Link> and choose Fill in online there; what you save here is filled in for you.
+        </Notice>
+      )}
+      {formKey === supplierProposalFormKey && existing?.attached_to_type == null && (
+        <Notice>
+          This copy isn't attached to a bid. To bid, open the tender from <Link to="/tenders">Open tenders</Link> and choose Submit a bid; what you save here is filled in for you.
         </Notice>
       )}
       {isRequiredRegistration && <Notice>Complete your Business Registration Form to start posting tenders. You only need to do this once.</Notice>}

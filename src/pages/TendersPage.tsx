@@ -9,7 +9,7 @@ import { Badge } from '../components/ui/badge.tsx';
 import { Button } from '../components/ui/button.tsx';
 import { Card } from '../components/ui/card.tsx';
 import { Label, NativeSelect } from '../components/ui/fields.tsx';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table.tsx';
+import { LinkedTableRow, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table.tsx';
 import { tendersPerPage, useCategories, useCompanies, useOpenTenders } from '../lib/queries.ts';
 import { formatJamaicaDateTime, formatTimeLeft } from '../lib/time.ts';
 
@@ -113,9 +113,9 @@ export function TendersPage() {
               </TableHeader>
               <TableBody>
                 {tenders.map((tender) => (
-                  <TableRow key={tender.id}>
+                  <LinkedTableRow key={tender.id} to={`/tenders/${tender.id}`}>
                     <TableCell className="max-w-sm pl-5 font-medium">
-                      <Link to={`/tenders/${tender.id}`} className="text-navy-dark">{tender.title}</Link>
+                      <Link to={`/tenders/${tender.id}`} className="text-navy-dark underline underline-offset-4">{tender.title}</Link>
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       <span className="flex items-center gap-2">
@@ -129,7 +129,7 @@ export function TendersPage() {
                       <span className="block text-xs text-muted-foreground">{timeLeft(tender.closes_at)}</span>
                     </TableCell>
                     <TableCell className="pr-5"><Badge variant="open">Open</Badge></TableCell>
-                  </TableRow>
+                  </LinkedTableRow>
                 ))}
               </TableBody>
             </Table>

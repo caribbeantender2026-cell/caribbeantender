@@ -173,6 +173,23 @@ export function numberFieldText(typed: string, value: number | null): string {
   return value === null ? '' : String(value);
 }
 
+// The profiles' company_name check allows 2 to 160 characters.
+export const minimumCompanyNameLength = 2;
+export const maximumCompanyNameLength = 160;
+
+/**
+ * The company name a registration form gives, trimmed, or null when the profile would refuse it. Sign-up
+ * never asks for a company name, so the registration form is where most accounts first give one.
+ */
+export function profileCompanyName(data: FormData): string | null {
+  const answer = data.company_name;
+  if (typeof answer !== 'string') return null;
+  const companyName = answer.trim();
+  // Spread into characters: the database counts characters, and an emoji is two UTF-16 units.
+  const characterCount = [...companyName].length;
+  return characterCount >= minimumCompanyNameLength && characterCount <= maximumCompanyNameLength ? companyName : null;
+}
+
 /** A value as it reads on screen and in the PDF. */
 export function displayValue(value: unknown): string {
   if (value === null || value === undefined) return '';

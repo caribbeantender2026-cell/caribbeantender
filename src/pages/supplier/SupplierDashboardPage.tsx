@@ -93,7 +93,8 @@ export function SupplierDashboardPage() {
           <Card key={bid.id}>
             <CardHeader>
               <CardTitle className="text-base leading-snug">
-                <Link to={`/tenders/${bid.tender_id}`} className="text-navy-dark">{bid.tenderTitle}</Link>
+                {/* Only the title is the link: a link stretched over the card would cover its document and PDF buttons. */}
+                <Link to={`/tenders/${bid.tender_id}`} className="text-navy-dark underline underline-offset-4">{bid.tenderTitle}</Link>
               </CardTitle>
               <CardAction>
                 <Badge variant={bid.status}>{bidStatusLabels[bid.status]}</Badge>

@@ -1,4 +1,4 @@
-// A business that left a tender unpublished is taken back to it when it next logs in (Tevin, 24 Nov 2026:
+// A business that left a tender unpublished is taken back to it when it next logs in (24 Nov 2026:
 // a business saved a draft, left, and never published it).
 import { expect, test } from '@playwright/test';
 import { requiredAnswers, type FormField } from '../formAnswers.ts';

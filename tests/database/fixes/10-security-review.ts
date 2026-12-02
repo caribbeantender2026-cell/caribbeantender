@@ -83,7 +83,7 @@ export const securityReviewSuite: FixSuite = {
       },
     },
     {
-      name: 'Bid files allow 50 uploads per person per day (Tevin, 2026-11-17); the 51st is refused',
+      name: 'Bid files allow 50 uploads per person per day (decided 2026-11-17); the 51st is refused',
       run: async (database) => {
         const businessId = await createUser(database, { accountType: 'business' });
         const supplierId = await createUser(database, { accountType: 'supplier' });

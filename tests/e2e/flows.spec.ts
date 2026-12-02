@@ -171,7 +171,7 @@ test('A supplier bids with the proposal form filled in online and gets the recei
   const page = await signIn(browser, supplier);
   await page.goto(`/tenders/${tenderId}/bid`);
   await page.getByLabel('Amount (Jamaican dollars, JMD)').fill('98000');
-  await page.getByLabel('Fill in the supplier proposal form online').check();
+  await page.getByLabel('Fill in the Bid Submission Form online').check();
   // The client's Bid Submission Form (version 3): only the required answers.
   for (const [label, answer] of [
     ['Company name', 'e2e-supplier Company'],

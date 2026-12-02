@@ -10,7 +10,7 @@ import { Badge } from '../../components/ui/badge.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Card, CardContent } from '../../components/ui/card.tsx';
 import { Label, NativeSelect } from '../../components/ui/fields.tsx';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table.tsx';
+import { LinkedTableRow, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../../components/ui/table.tsx';
 import { tenderPhase, tenderPhaseDisplay, type TenderPhase } from '../../lib/rules.ts';
 import { supabase } from '../../lib/supabase.ts';
 import { formatJamaicaDateTime } from '../../lib/time.ts';
@@ -103,13 +103,13 @@ export function BusinessDashboardPage() {
                 </TableRow>
               )}
               {shown.map((tender) => (
-                <TableRow key={tender.id}>
+                <LinkedTableRow key={tender.id} to={`/business/tenders/${tender.id}`}>
                   <TableCell className="pl-4 font-medium">
-                    <Link to={`/business/tenders/${tender.id}`} className="text-navy-dark">{tender.title}</Link>
+                    <Link to={`/business/tenders/${tender.id}`} className="text-navy-dark underline underline-offset-4">{tender.title}</Link>
                   </TableCell>
                   <TableCell><Badge variant={tenderPhaseDisplay[tender.phase].badgeStyle}>{tenderPhaseDisplay[tender.phase].label}</Badge></TableCell>
                   <TableCell className="pr-4 whitespace-nowrap tabular-nums">{formatJamaicaDateTime(tender.closes_at)}</TableCell>
-                </TableRow>
+                </LinkedTableRow>
               ))}
             </TableBody>
           </Table>

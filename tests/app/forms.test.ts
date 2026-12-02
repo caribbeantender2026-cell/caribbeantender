@@ -1,7 +1,7 @@
 // The forms engine's rules mirror private.form_data_problems, so the screen refuses what the database would.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { displayValue, formProblems, grandTotal, isShown, lineTotal, numberFieldText, readNumber, readSchema, showsLineTotal, type FormSchema } from '../../src/lib/forms.ts';
+import { displayValue, formProblems, grandTotal, isShown, lineTotal, numberFieldText, profileCompanyName, readNumber, readSchema, showsLineTotal, type FormSchema } from '../../src/lib/forms.ts';
 
 const proposal: FormSchema = {
   fields: [
@@ -182,4 +182,22 @@ test('A date column takes only real calendar dates', () => {
     'Row 1 of Key milestones: Target date must be a date like 2026-11-30.',
   ]);
   assert.deepEqual(formProblems(milestones, { milestones: [{ milestone: 'Delivery' }] }, true), ['Row 1 of Key milestones: Target date is required.']);
+});
+
+test('A registration form gives its company name to the profile only when it fits the profile rule', () => {
+  assert.equal(profileCompanyName({ company_name: '  Allied Trading  ' }), 'Allied Trading');
+  assert.equal(profileCompanyName({ company_name: 'AB' }), 'AB');
+  // The profile allows 2 to 160 characters; anything else is left for the Company profile page.
+  assert.equal(profileCompanyName({ company_name: ' A ' }), null);
+  assert.equal(profileCompanyName({ company_name: '    ' }), null);
+  assert.equal(profileCompanyName({ company_name: 'x'.repeat(160) }), 'x'.repeat(160));
+  assert.equal(profileCompanyName({ company_name: 'x'.repeat(161) }), null);
+  // Counted in characters, as the database counts them, not in JavaScript's UTF-16 units.
+  assert.equal(profileCompanyName({ company_name: '🏗'.repeat(160) }), '🏗'.repeat(160));
+  assert.equal(profileCompanyName({ company_name: '🏗'.repeat(161) }), null);
+  // Missing, empty or not text at all.
+  assert.equal(profileCompanyName({}), null);
+  assert.equal(profileCompanyName({ company_name: null }), null);
+  assert.equal(profileCompanyName({ company_name: 42 }), null);
+  assert.equal(profileCompanyName({ company_name: ['Allied', 'Trading'] }), null);
 });

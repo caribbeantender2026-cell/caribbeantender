@@ -18,7 +18,7 @@ import { Choice, Field, Input } from '../../components/ui/fields.tsx';
 import type { Json } from '../../lib/database.types.ts';
 import { formProblems, type FormData } from '../../lib/forms.ts';
 import { acceptedDocumentDescription, acceptedDocumentExtensions, bidDocumentPath, bidUploadRule, checkDocument, sameStoredName, uploadProblem } from '../../lib/documents.ts';
-import { formatAmount, useOwnSubscription } from '../../lib/queries.ts';
+import { formatAmount, supplierProposalFormKey, useNewestLooseForm, useOwnSubscription } from '../../lib/queries.ts';
 import { subscriptionPrices, supplierHasAccess, tenderPhase } from '../../lib/rules.ts';
 import { errorMessage, supabase, supportEmail } from '../../lib/supabase.ts';
 import { formatJamaicaDateTime } from '../../lib/time.ts';
@@ -50,10 +50,15 @@ export function SubmitBidPage() {
   const [bidId] = useState(() => crypto.randomUUID());
   // What this page has put in the bid's folder, by path: submit_bid records every file found there.
   const uploadedFiles = useRef(new Map<string, File>());
-  const proposalDefinitionQuery = useFormDefinition('supplier-proposal');
-  // The proposal is a file, or the supplier proposal form filled in online (PRD P1-08).
-  const [proposalMode, setProposalMode] = useState<'file' | 'online'>('file');
-  const [proposalData, setProposalData] = useState<FormData>({});
+  const proposalDefinitionQuery = useFormDefinition(supplierProposalFormKey);
+  const savedProposalQuery = useNewestLooseForm(supplierProposalFormKey, proposalDefinitionQuery.data?.version, supplierId, true);
+  const savedProposal = savedProposalQuery.data;
+  // The proposal is a file, or the Bid Submission Form filled in online (PRD P1-08). A saved form opens
+  // the online choice, so the supplier sees it; null until the supplier picks one.
+  const [chosenProposalMode, setProposalMode] = useState<'file' | 'online' | null>(null);
+  const proposalMode = chosenProposalMode ?? (savedProposal ? 'online' : 'file');
+  const [typedProposalData, setProposalData] = useState<FormData | null>(null);
+  const proposalData: FormData = typedProposalData ?? ((savedProposal?.data ?? {}) as FormData);
   // Saved once, then updated on a retry, so a failed submission never leaves duplicate forms behind.
   const proposalSubmissionId = useRef<string | null>(null);
   const [amountText, setAmountText] = useState('');
@@ -63,7 +68,8 @@ export function SubmitBidPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmation, askToConfirm] = useConfirmation();
 
-  if (tenderQuery.isPending || subscriptionQuery.isPending || existingBidQuery.isPending) return <Loading />;
+  // Waits for any saved form too, so the page doesn't switch to it under the supplier's typing.
+  if (tenderQuery.isPending || subscriptionQuery.isPending || existingBidQuery.isPending || proposalDefinitionQuery.isPending || savedProposalQuery.isLoading) return <Loading />;
   for (const query of [tenderQuery, subscriptionQuery, existingBidQuery]) {
     if (query.isError) return <ErrorNotice error={query.error} />;
   }
@@ -109,7 +115,7 @@ export function SubmitBidPage() {
     }
     const inserted = await supabase
       .from('form_submissions')
-      .insert({ form_key: 'supplier-proposal', form_version: proposalDefinitionQuery.data?.version ?? 1, owner_id: supplierId, data: proposalData as Json })
+      .insert({ form_key: supplierProposalFormKey, form_version: proposalDefinitionQuery.data?.version ?? 1, owner_id: supplierId, data: proposalData as Json })
       .select('id')
       .single();
     if (inserted.error) throw inserted.error;
@@ -132,10 +138,10 @@ export function SubmitBidPage() {
     if (repeatedName) return setProblem(`"${repeatedName}" would be stored under the same name as another supporting document. Rename one of them and choose the files again.`);
     if (proposalMode === 'online') {
       const problems = formProblems(proposalSchema ?? { fields: [] }, proposalData, true);
-      if (!proposalSchema || problems.length > 0) return setProblem(problems.join(' ') || 'The proposal form is not available.');
+      if (!proposalSchema || problems.length > 0) return setProblem(problems.join(' ') || 'The Bid Submission Form is not available. Upload your proposal as a file instead.');
       const formTotal = proposalData[formTotalField];
       if (typeof formTotal === 'number' && formTotal !== amount) {
-        return setProblem(`The total bid value in the proposal form (${formatAmount(formTotal)}) must match your bid amount (${formatAmount(amount)}). Change one so they match.`);
+        return setProblem(`The total bid value in the Bid Submission Form (${formatAmount(formTotal)}) must match your bid amount (${formatAmount(amount)}). Change one so they match.`);
       }
     }
     const { isConfirmed } = await askToConfirm({
@@ -226,7 +232,7 @@ export function SubmitBidPage() {
                 Upload my proposal
               </Choice>
               <Choice className="mt-3" id="proposalOnline" type="radio" name="proposalMode" checked={proposalMode === 'online'} onChange={() => setProposalMode('online')}>
-                Fill in the supplier proposal form online
+                Fill in the Bid Submission Form online
               </Choice>
             </fieldset>
             {proposalMode === 'file' ? (
@@ -235,12 +241,15 @@ export function SubmitBidPage() {
               </Field>
             ) : proposalDefinitionQuery.isError ? (
               <ErrorNotice error={proposalDefinitionQuery.error} />
-            ) : proposalDefinitionQuery.isPending ? (
-              <Loading />
             ) : proposalDefinitionQuery.data ? (
-              <FormFields schema={proposalDefinitionQuery.data.parsedSchema} data={proposalData} onChange={setProposalData} idPrefix="proposal" />
+              <>
+                {savedProposal && typedProposalData === null && (
+                  <Notice>Filled in from the Bid Submission Form you saved on {formatJamaicaDateTime(savedProposal.updated_at)}. Check it before you submit.</Notice>
+                )}
+                <FormFields schema={proposalDefinitionQuery.data.parsedSchema} data={proposalData} onChange={setProposalData} idPrefix="proposal" />
+              </>
             ) : (
-              <Notice tone="error">The online proposal form isn't available. Upload your proposal as a file instead.</Notice>
+              <Notice tone="error">The online Bid Submission Form isn't available. Upload your proposal as a file instead.</Notice>
             )}
 
             <Field label="Supporting documents (optional)" htmlFor="bidSupporting" hint={`${acceptedDocumentDescription} each.`}>

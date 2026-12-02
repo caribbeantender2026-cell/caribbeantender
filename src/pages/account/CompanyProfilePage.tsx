@@ -12,10 +12,10 @@ import { PageHeader } from '../../components/PageHeader.tsx';
 import { Button } from '../../components/ui/button.tsx';
 import { Card, CardContent, CardHeader } from '../../components/ui/card.tsx';
 import { Choice, Field, Input, NativeSelect, Textarea } from '../../components/ui/fields.tsx';
+import { maximumCompanyNameLength, minimumCompanyNameLength } from '../../lib/forms.ts';
 import { useCategories } from '../../lib/queries.ts';
 import { errorMessage, supabase } from '../../lib/supabase.ts';
 
-const maximumCompanyNameLength = 160;
 const maximumAddressLength = 300;
 const maximumPhoneLength = 40;
 const maximumDescriptionLength = 2000;
@@ -30,7 +30,7 @@ const maximumPictureFileBytes = maximumPictureFileMegabytes * 1024 * 1024;
 const oneYearSeconds = String(365 * 24 * 60 * 60);
 
 const profileSchema = z.object({
-  companyName: z.string().trim().min(2, 'Enter the company name.').max(maximumCompanyNameLength, `Use at most ${maximumCompanyNameLength} characters.`),
+  companyName: z.string().trim().min(minimumCompanyNameLength, 'Enter the company name.').max(maximumCompanyNameLength, `Use at most ${maximumCompanyNameLength} characters.`),
   companyAddress: z.string().trim().min(1, 'Enter the company address.').max(maximumAddressLength, `Use at most ${maximumAddressLength} characters.`),
   categoryId: z.string(),
   phone: z.string().trim().min(1, 'Enter a contact number.').max(maximumPhoneLength, `Use at most ${maximumPhoneLength} characters.`),

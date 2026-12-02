@@ -39,3 +39,6 @@ test-results/
 playwright-report/
 
 docs
+
+# TypeScript incremental build cache
+*.tsbuildinfo

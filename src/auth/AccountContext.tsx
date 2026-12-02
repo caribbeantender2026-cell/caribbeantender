@@ -94,7 +94,7 @@ function Accounts({ session, isSessionLoading, children }: { session: Session | 
     refreshAccounts: async () => {
       await queryClient.invalidateQueries({ queryKey: ['accounts', userId] });
     },
-    // This device only (Tevin, 2026-11-17); the person stays signed in on their other devices.
+    // This device only (decided 2026-11-17); the person stays signed in on their other devices.
     signOut: async () => {
       await supabase.auth.signOut({ scope: 'local' });
     },

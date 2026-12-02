@@ -76,6 +76,38 @@ export const businessRegistrationPath = `/forms/${businessRegistrationFormKey}?r
 /** The Tender Creation Form, which a draft tender needs attached (or uploaded) before it can be published. */
 export const businessRequirementsFormKey = 'business-requirements';
 
+/** The Bid Submission Form, filled in online on the bid page as a bid's proposal. */
+export const supplierProposalFormKey = 'supplier-proposal';
+
+/** The Supplier Registration Form. Optional for now: suppliers can bid without it. */
+export const supplierRegistrationFormKey = 'supplier-registration';
+
+/**
+ * The newest copy of a form the person saved without attaching it to a tender or bid (on the Forms page, or
+ * by a bid that failed), so a draft's or a bid's form starts from it instead of empty (Allied Block, 2 Dec 2026).
+ */
+export function useNewestLooseForm(formKey: string, formVersion: number | undefined, ownerId: string, enabled: boolean) {
+  return useQuery({
+    // The owner is in the key, so another account signed in on this device never sees this one's form.
+    queryKey: ['form-submission', 'unattached', formKey, formVersion, ownerId],
+    enabled: enabled && formVersion !== undefined && ownerId !== '',
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('form_submissions')
+        .select('data, updated_at')
+        .eq('form_key', formKey)
+        .eq('owner_id', ownerId)
+        .eq('form_version', formVersion ?? 0)
+        .is('attached_to_type', null)
+        .order('updated_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
 /**
  * Whether the signed-in business has completed its Business Registration Form, which it must before
  * posting tenders (Rockell, 22 Nov 2026). The database decides, with the same rule it enforces.
